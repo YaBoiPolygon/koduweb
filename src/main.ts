@@ -12,9 +12,9 @@ async function start() {
     vw = canvas.clientWidth; vh = canvas.clientHeight; snake!.resize(); max = Math.max(1, root.scrollHeight - innerHeight); unit = vh / 9; const small = vw < 900;
     const now = [vw, vh, root.scrollHeight].join(); if (now === key) return; key = now;
     // Where it passes, as [across 0-1, down in px]. On wide screens it takes the free side, on phones it dives under the plates and shows in the gaps.
-    const w: [number, number][] = [[small ? 0.9 : 0.8, -vh * 1.6], [small ? 0.62 : 0.66, -vh * 0.6]], q = (s: string) => [...document.querySelectorAll(s)].map(box);
+    const w: [number, number][] = [[1.16, -vh * 1.6]], q = (s: string) => [...document.querySelectorAll(s)].map(box);
     const hero = q('.hero')[0], facts = q('.fact'), intro = q('.intro')[0], jobs = q('.project'), talk = q('.talk')[0], end = root.scrollHeight;
-    if (small) w.push([0.86, hero.t + (hero.b - hero.t) * 0.56], [0.24, hero.b - vh * 0.2]); else w.push([0.86, hero.t + 60], [0.66, hero.t + (hero.b - hero.t) * 0.42], [0.88, hero.t + (hero.b - hero.t) * 0.74]);
+    if (small) w.push([1.14, hero.t + (hero.b - hero.t) * 0.28], [0.8, hero.t + (hero.b - hero.t) * 0.58], [0.24, hero.b - vh * 0.16]); else w.push([1.1, hero.t + 50], [0.7, hero.t + (hero.b - hero.t) * 0.4], [0.86, hero.t + (hero.b - hero.t) * 0.72]);
     facts.forEach((f, i) => w.push([small ? (i % 2 ? 0.14 : 0.88) : i % 2 ? 0.26 : 0.74, (f.t + f.b) / 2])); w.push([small ? 0.84 : 0.8, (intro.t + intro.b) / 2 - 10]);
     jobs.forEach((j, i) => { const a = i % 2 ? 0.12 : 0.88; w.push([small ? a : i % 2 ? 0.5 : 0.52, (j.t + j.b) / 2], [small ? 1 - a : i % 2 ? 0.8 : 0.2, j.b + vh * 0.09]); });
     w.push([small ? 0.8 : 0.72, talk.t - vh * 0.03], [small ? 0.16 : 0.84, (talk.t + talk.b) / 2], [small ? 0.6 : 0.7, talk.b + vh * 0.05], [0.4, end + vh]);
@@ -23,7 +23,7 @@ async function start() {
     snake!.path(pts, small ? 9.5 : 11.5, small); spots = plates.map((el) => { const b = box(el); return { el, y: b.t + 30 }; });
   }
   let raf = 0, last = 0, head = 0, v = 0, was = scrollY, look = 0, px = 0.5, py = 0.5, busy = performance.now(), wrote = 0, n = 0, sum = 0, before = 0, done = false, clock = 0, prev = 0;
-  const goal = () => { const f = clamp(scrollY / max, 0, 1); return scrollY + vh * (0.66 - 0.08 * f) + (1 - clamp(scrollY / vh, 0, 1)) * vh * 0.04; };
+  const goal = () => { const f = clamp(scrollY / max, 0, 1); return scrollY + vh * (0.66 + (vw < 900 ? 0.17 : -0.08) * f ** 6) + (1 - clamp(scrollY / vh, 0, 1)) * vh * 0.04; };
   function frame(now: number) {
     raf = 0; const gap = now - last, dt = Math.min(0.05, gap / 1000 || 0.016); last = now; clock += dt;
     if (gap < 200 && !done) { n++; sum += gap; if (n === 45) { const ms = sum / 45; if (before && ms > before * 0.88) { snake!.quality = Math.min(1, snake!.quality + 0.2); done = true; } else if (ms > 21 && snake!.quality > 0.5) { before = ms; snake!.quality -= 0.2; } else before = 0; snake!.resize(); n = sum = 0; } }

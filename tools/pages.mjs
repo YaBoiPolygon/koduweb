@@ -6,12 +6,12 @@ for (const [l, c] of Object.entries(copy)) {
   const up = l === 'en' ? './' : '../', mail = `mailto:${site.email}?subject=${encodeURIComponent(c.subject)}&amp;body=${encodeURIComponent(c.body)}`;
   const langs = Object.entries(copy).map(([k, v]) => `<a href="${up}${path[k] || (up === './' ? '' : '')}" hreflang="${k}" lang="${k}" title="${v.name}"${k === l ? ' aria-current="true"' : ''} data-lang>${k.toUpperCase()}</a>`).join('');
   const project = ([k, [title, text]], i) => `
-    <article class="project${i % 2 ? ' flip' : ''}">
+    <article class="project snap${i % 2 ? ' flip' : ''}">
       <a class="shot" href="${shots[k][0]}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><span class="tilt">
         <span class="browser"><span class="chrome"><i></i><i></i><i></i><b>${shots[k][1]}</b></span><img src="/work/${k}.webp" alt="${esc(c.shot)} ${esc(title)}" width="1280" height="800" loading="lazy" decoding="async"></span>
         <span class="phone"><img src="/work/${k}-mobile.webp" alt="${esc(title)}, ${esc(c.phone)}" width="390" height="844" loading="lazy" decoding="async"></span></span></a>
-      <div class="about"><h3>${esc(title)}</h3><p>${esc(text)}</p><a class="link" href="${shots[k][0]}" target="_blank" rel="noopener" aria-label="${esc(c.open)}: ${esc(title)}">${esc(c.open)} ${arrow}</a></div>
-    </article>${i < 2 ? '\n    <div class="gap" aria-hidden="true"></div>' : ''}`;
+      <div class="about plate"><h3>${esc(title)}</h3><p>${esc(text)}</p><a class="link" href="${shots[k][0]}" target="_blank" rel="noopener" aria-label="${esc(c.open)}: ${esc(title)}">${esc(c.open)} ${arrow}</a></div>
+    </article>`;
   const html = `<!doctype html>
 <html lang="${l}">
 <head>
