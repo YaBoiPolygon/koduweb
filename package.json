@@ -1,0 +1,21 @@
+{
+  "name": "koduweb",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "pages": "node tools/pages.mjs",
+    "dev": "npm run pages && vite",
+    "build": "npm run pages && tsc --noEmit && vite build",
+    "preview": "vite preview --port 4199 --strictPort",
+    "check": "node tools/check.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geologica": "^5.2.5",
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
