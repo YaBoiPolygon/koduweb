@@ -1,0 +1,63 @@
+// The metal snake. Its body is one strip of mesh that the graphics chip bends along a path; the path runs down the page, past the text.
+type P2 = [number, number];
+const TALL = 9, HALF = Math.tan((13 * Math.PI) / 180), STEP = 0.05, W = 1024;
+const VS = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D path; uniform mat4 M; uniform float head, len, R, time, sway; uniform int count;
+vec2 pt(float s){ float f=clamp(s/${STEP},0.,float(count-2)); int i=int(f); ivec2 a=ivec2(i%${W},i/${W}),b=ivec2((i+1)%${W},(i+1)/${W}); return mix(texelFetch(path,a,0).xy,texelFetch(path,b,0).xy,fract(f)); }
+vec2 mid(float s){ vec2 d=normalize(pt(s+.12)-pt(s-.12)+1e-5); float t=(head-s); return pt(s)+vec2(-d.y,d.x)*sin(s*1.9-time*2.2)*sway*smoothstep(0.,1.6,t); }
+float radius(float t){ return R*mix(.74,1.,smoothstep(0.,.14,t))*(1.-.96*pow(t,3.)); }`;
+const LIGHT = `uniform sampler2D light; const vec3 SUN=normalize(vec3(-.42,.55,.72));
+vec3 env(vec3 r,float rough){ r=vec3(r.x,r.z,-r.y); r/=abs(r.x)+abs(r.y)+abs(r.z); vec2 e=r.xz; if(r.y<0.) e=(1.-abs(e.yx))*vec2(e.x<0.?-1.:1.,e.y<0.?-1.:1.); e=clamp(e*.5+.5,.01,.99); float k=clamp(rough*3.4,0.,1.999), i=floor(k); vec3 a=texture(light,vec2((e.x+i)/3.,e.y)).rgb,b=texture(light,vec2((e.x+i+1.)/3.,e.y)).rgb,c=mix(a,b,k-i); return c*c*1.45; }
+vec3 heat(float x){ return .5+.5*cos(6.28318*(vec3(1.,.96,.88)*x+vec3(.02,.24,.52))); } // colours of heated titanium
+vec3 metal(vec3 n,vec3 v,vec3 f0,float rough,float ao){ float nv=max(.02,dot(n,v)); vec3 r=reflect(-v,n),h=normalize(v+SUN); vec4 q=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a4=min(q.x*q.x,exp2(-9.28*nv))*q.x+q.y; vec2 ab=vec2(-1.04,1.04)*a4+q.zw; // split-sum light on metal, as in Filament's material guide
+  float a2=max(.004,rough*rough*rough*rough), nh=max(0.,dot(n,h)), d=nh*nh*(a2-1.)+1.; return env(r,rough)*(f0*ab.x+ab.y)*ao*mix(.45,1.,smoothstep(-.5,.5,r.z)) + f0*min(9.,a2/(3.14*d*d)*.25)*max(0.,dot(n,SUN))*2.2*ao; }
+vec3 show(vec3 c){ c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.),vec3(1./2.2)); }`;
+const FH = `#version 300 es
+precision highp float; out vec4 o; uniform vec3 eye;`;
+const SRC = {
+  body: [`${VS} layout(location=0) in vec2 q; out vec3 w,T,A,N; out vec2 uv; out float t;
+   void main(){ t=q.x; float s=head-t*len; vec2 c=mid(s),d=normalize(mid(s+.05)-mid(s-.05)+1e-5); float r=radius(t); T=vec3(-d,0); vec3 S=vec3(d.y,-d.x,0); A=normalize(-S*sin(q.y)+vec3(0,0,1)*cos(q.y)); N=S*cos(q.y)+vec3(0,0,1)*sin(q.y); w=vec3(c,r*.82)+S*cos(q.y)*r+vec3(0,0,1)*sin(q.y)*r*.86; uv=vec2(q.y/3.14159*9.,t*len/(R*.62)); gl_Position=M*vec4(w,1); }`,
+   `${FH} in vec3 w,T,A,N; in vec2 uv; in float t; uniform sampler2D skin; ${LIGHT}
+   void main(){ vec3 k=texture(skin,uv/4.).rgb,m=vec3(k.xy*2.-1.,0.); m.z=sqrt(max(.05,1.-dot(m.xy,m.xy))); vec3 n=normalize(A*m.x+T*m.y+normalize(N)*m.z), v=normalize(eye-w); float g=normalize(N).z, ao=k.z*mix(.3,1.,smoothstep(-.3,.6,g));
+     float band=uv.y*.021+.05*sin(uv.x*1.4)+.22*(1.-g); vec3 f0=mix(vec3(.6,.62,.65),heat(band),.62*smoothstep(.0,.09,t)); f0=mix(f0,vec3(.07,.075,.085),smoothstep(.1,.45,sin(uv.y*.36)*.5+.35-abs(uv.x-4.5)*.16)); o=vec4(show(metal(n,v,f0,.17,ao)),1); }`],
+  head: [`${VS} layout(location=0) in vec4 p; layout(location=1) in vec4 n; uniform float look,lift; out vec3 w,N; out vec2 k; out vec3 q;
+   void main(){ float s=head-.06; vec2 c=mid(s),d=normalize(mid(s+.05)-mid(s-.1)+1e-5); float a=look, ca=cos(a),sa=sin(a); d=mat2(ca,sa,-sa,ca)*d; vec3 S=vec3(d.y,-d.x,0),F=vec3(d,0); float e=R*2.42; vec3 l=p.xyz*2.0479*e; float bend=lift*l.y; w=vec3(c,R*.62)+S*l.x+F*l.y+vec3(0,0,l.z+bend); N=S*n.x+F*(n.y-lift*n.z)+vec3(0,0,n.z); k=vec2(p.w*1.024,n.w); q=p.xyz*2.0479; gl_Position=M*vec4(w,1); }`,
+   `${FH} in vec3 w,N,q; in vec2 k; ${LIGHT}
+   void main(){ vec3 n=normalize(N),v=normalize(eye-w); vec3 c; if(k.y>.5){ float side=abs(n.x*0.+q.y-.93); float slit=smoothstep(.018,.008,abs(q.y-.93)); c=mix(vec3(2.4,.62,.05),vec3(.01),slit)*(.35+.65*n.z)+env(reflect(-v,n),.05)*.35; } else { vec3 f0=mix(vec3(.6,.62,.65),heat(.1+q.y*.2+.3*(1.-n.z)),.42); c=metal(n,v,f0,.2,k.x); } o=vec4(show(c),1); }`],
+  tongue: [`${VS} layout(location=0) in vec2 q; uniform float look,out_; void main(){ float s=head-.06; vec2 c=mid(s),d=normalize(mid(s+.05)-mid(s-.1)+1e-5); float ca=cos(look),sa=sin(look); d=mat2(ca,sa,-sa,ca)*d; vec2 S=vec2(d.y,-d.x); float y=q.y*out_, f=max(0.,q.y-.55); float x=sign(q.x)*f*.42+q.x*.05*(1.-.7*f); w_: ; vec3 w=vec3(c+d*(R*2.42*1.36+y*R*1.9)+S*(x*R*1.9),R*.7+sin(q.y*5.+time*30.)*.05*q.y); gl_Position=M*vec4(w,1); }`.replace('w_: ; ', ''), `${FH} void main(){ o=vec4(1.,.3,.06,1); }`],
+  shade: [`${VS} layout(location=0) in vec2 q; out vec2 k; void main(){ float t=q.x,s=head+R*2.3-t*(len+R*2.3); float b=max(0.,(head-s)/len); vec2 c=mid(min(s,head)),d=normalize(mid(min(s,head)+.05)-mid(min(s,head)-.1)+1e-5); if(s>head) c+=d*(s-head); float r=(s>head?R*1.02:radius(b))*1.75; k=vec2(q.y,smoothstep(0.,.05,t)); gl_Position=M*vec4(c+vec2(d.y,-d.x)*q.y*r+vec2(.3,-.36)*R*min(1.,r/R),0.,1); }`, `${FH} in vec2 k; void main(){ float a=1.-abs(k.x); o=vec4(0,0,0,.78*smoothstep(0.,.75,a)*k.y); }`],
+};
+export interface Snake { resize(): void; path(points: P2[], length: number, small: boolean): void; draw(headY: number, cam: number, look: number, time: number, tongue: number, speed: number): number; quality: number }
+export async function makeSnake(canvas: HTMLCanvasElement, file: (f: string) => string): Promise<Snake | null> {
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !location.search.includes('soft') }); if (!gl) return null;
+  const pr = Object.fromEntries(Object.entries(SRC).map(([k, src]) => { const p = gl.createProgram()!; src.forEach((s, i) => { const h = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!; gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); }); gl.linkProgram(p); return [k, p]; })) as Record<keyof typeof SRC, WebGLProgram>;
+  const pic = async (f: string, wrap: number) => { const b = await createImageBitmap(await (await fetch(file(f))).blob(), { colorSpaceConversion: 'none' }), t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); const mip = wrap === gl.REPEAT; if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an && mip) gl.texParameteri(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t; };
+  const [skin, light, bin] = await Promise.all([pic('skin.webp', gl.REPEAT), pic('light.webp', gl.CLAMP_TO_EDGE), fetch(file('head.bin')).then((r) => r.arrayBuffer())]);
+  const loc = Object.fromEntries(Object.entries(pr).map(([k, p]) => { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(k + gl.getAttachedShaders(p)!.map((s) => gl.getShaderInfoLog(s))); const u: Record<string, WebGLUniformLocation | null> = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i)!.name; u[n] = gl.getUniformLocation(p, n); } return [k, u]; }));
+  const mesh = (verts: BufferSource, idx: BufferSource, f: () => void) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); f(); gl.bindVertexArray(null); return v; };
+  const grid = (a: number, b: number, y0: number, y1: number) => { const v: number[] = [], i: number[] = []; for (let x = 0; x <= a; x++) for (let y = 0; y <= b; y++) v.push(x / a, y0 + ((y1 - y0) * y) / b); for (let x = 0; x < a; x++) for (let y = 0; y < b; y++) { const q = x * (b + 1) + y; i.push(q, q + 1, q + b + 1, q + 1, q + b + 2, q + b + 1); } return { n: i.length, v: mesh(new Float32Array(v), new Uint16Array(i), () => { gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); }) }; };
+  const body = grid(230, 18, -0.35, Math.PI + 0.35), shade = grid(130, 4, -1, 1); const [NV, NI] = new Uint32Array(bin, 0, 2);
+  const headV = mesh(new Uint8Array(bin, 8, NV * 12), new Uint8Array(bin, 8 + NV * 12, NI * 2), () => { gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.SHORT, true, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 12, 8); });
+  const tv: number[] = [], ti: number[] = []; for (const s of [-1, 1]) for (let j = 0; j <= 12; j++) { tv.push(s, j / 12, s * 0.01, j / 12); if (j < 12) { const q = tv.length / 2 - 2; ti.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } const tongue = mesh(new Float32Array(tv), new Uint16Array(ti), () => { gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); });
+  const pathTex = gl.createTexture(); let count = 2, ys = new Float32Array(2), length = 11, R = 0.4, vw = 1, vh = 1; gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
+  const me: Snake = {
+    quality: 1,
+    resize() { vw = canvas.clientWidth; vh = canvas.clientHeight; const k = Math.min(devicePixelRatio || 1, vw < 700 ? 2 : 1.5) * me.quality, w = Math.round(vw * k), h = Math.round(vh * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } },
+    path(points, len, small) { // points in units, y downwards negative
+      const out: P2[] = [points[0]]; let need = STEP; for (let i = 1; i < points.length; i++) { let a = points[i - 1]; const b = points[i]; for (;;) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < need) { need -= l; break; } a = [a[0] + ((b[0] - a[0]) * need) / l, a[1] + ((b[1] - a[1]) * need) / l]; out.push(a); need = STEP; } }
+      length = len; R = small ? 0.36 : 0.45; count = out.length; ys = new Float32Array(out.map((p) => p[1])); const rows = Math.ceil(count / W), d = new Float32Array(rows * W * 4); out.forEach((p, i) => { d[i * 4] = p[0]; d[i * 4 + 1] = p[1]; });
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pathTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, W, rows, 0, gl.RGBA, gl.FLOAT, d); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    },
+    draw(headY, cam, look, time, out, speed) {
+      let a = 0, b = count - 1; while (a < b) { const m = (a + b) >> 1; ys[m] > headY ? (a = m + 1) : (b = m); } const y0 = ys[Math.max(0, a - 1)], y1 = ys[a], head = (a - 1 + (y0 > y1 ? (y0 - headY) / (y0 - y1) : 0)) * STEP;
+      const dist = TALL / 2 / HALF, n = 1, f = 60, k = 1 / HALF, M = new Float32Array([k / (vw / vh), 0, 0, 0, 0, k, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, -cam * k, (-dist * (f + n)) / (n - f) + (2 * f * n) / (n - f), dist]);
+      gl.viewport(0, 0, canvas.width, canvas.height); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, skin); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, light); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pathTex);
+      const use = (p: keyof typeof SRC) => { gl.useProgram(pr[p]); const u = loc[p]; gl.uniformMatrix4fv(u.M, false, M); gl.uniform1i(u.path, 2); gl.uniform1i(u.skin, 0); gl.uniform1i(u.light, 1); gl.uniform1f(u.head, head); gl.uniform1f(u.len, length); gl.uniform1f(u.R, R); gl.uniform1f(u.time, time); gl.uniform1f(u.sway, 0.07 + speed * 0.05); gl.uniform1i(u.count, count); gl.uniform3f(u.eye, 0, cam, dist); gl.uniform1f(u.look, look); gl.uniform1f(u.lift, 0.1); gl.uniform1f(u.out_, out); };
+      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); use('shade'); gl.bindVertexArray(shade.v); gl.drawElements(gl.TRIANGLES, shade.n, gl.UNSIGNED_SHORT, 0); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+      use('head'); gl.bindVertexArray(headV); gl.drawElements(gl.TRIANGLES, NI, gl.UNSIGNED_SHORT, 0); use('body'); gl.bindVertexArray(body.v); gl.drawElements(gl.TRIANGLES, body.n, gl.UNSIGNED_SHORT, 0); if (out > 0.02) { use('tongue'); gl.bindVertexArray(tongue); gl.drawElements(gl.TRIANGLES, ti.length, gl.UNSIGNED_SHORT, 0); }
+      return head;
+    },
+  };
+  (window as { __gl?: unknown }).__gl = gl; return me;
+}

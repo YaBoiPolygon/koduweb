@@ -16,7 +16,7 @@ for (const [l, c] of Object.entries(copy)) {
 <html lang="${l}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(c.title)}</title><meta name="description" content="${esc(c.description)}"><meta name="theme-color" content="#2f55c8">
+<title>${esc(c.title)}</title><meta name="description" content="${esc(c.description)}"><meta name="theme-color" content="#17191d">
 <link rel="canonical" href="${site.url}${path[l]}">${Object.keys(copy).map((k) => `<link rel="alternate" hreflang="${k}" href="${site.url}${path[k]}">`).join('')}<link rel="alternate" hreflang="x-default" href="${site.url}">
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(c.title)}"><meta property="og:description" content="${esc(c.description)}"><meta property="og:url" content="${site.url}${path[l]}"><meta property="og:image" content="${site.url}og.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="preload" href="/fonts/${l === 'ru' ? 'cyrillic' : 'latin'}.woff2" as="font" type="font/woff2" crossorigin>
@@ -24,19 +24,13 @@ for (const [l, c] of Object.entries(copy)) {
 </head>
 <body>
 <a class="skip" href="#work">${esc(c.skip)}</a>
-<div class="wall" aria-hidden="true"></div><canvas id="run" aria-hidden="true"></canvas>
+<canvas id="snake" aria-hidden="true"></canvas>
 <header><a class="logo" href="#top">KoduWeb</a><nav><a href="#work">${esc(c.nav[0])}</a><a href="#contact">${esc(c.nav[1])}</a></nav><div class="lang" role="group" aria-label="${esc(c.lang)}">${langs}</div></header>
 <main>
-  <div class="ride" id="top"><div class="stage">
-    <section class="hero"><h1>${esc(c.h1)}</h1><p class="lead">${esc(c.lead)}</p><p class="acts"><a class="btn" href="#contact">${esc(c.cta)}</a><span class="follow">${esc(c.follow)}<svg class="arr" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v11M2.5 8 7 12.5 11.5 8"/></svg></span></p></section>
-    <button class="house" type="button" aria-label="${esc(c.house)}"></button>
-    ${c.cards.map(([h, p, li]) => `<section class="card"><h2>${esc(h)}</h2><p>${esc(p)}</p>${li ? `<ul>${li.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`).join('\n    ')}
-  </div></div>
-  <section class="work" id="work"><div class="intro"><h2>${esc(c.work)}</h2><p>${esc(c.workLead)}</p></div>${Object.entries(c.projects).map(project).join('')}</section>
-  <section class="contact" id="contact"><div class="gap last" aria-hidden="true"></div>
-    <div class="bowl" aria-hidden="true"></div>
-    <div class="talk"><h2>${esc(c.contact)}</h2><p class="lead">${esc(c.contactLead)}</p><p class="acts"><a class="btn" href="${mail}">${esc(c.write)}</a><button class="btn line" type="button" data-copy="${site.email}" data-done="${esc(c.copied)}">${esc(c.copyMail)}</button></p><p class="mail">${site.email}</p></div>
-  </section>
+  <section class="hero" id="top"><h1>${esc(c.h1)}</h1><p class="lead">${esc(c.lead)}</p><p class="acts"><a class="btn" href="#contact">${esc(c.cta)}</a><a class="btn line" href="#work">${esc(c.see)}</a></p></section>
+  <section class="facts">${c.facts.map(([h, p]) => `<div class="fact plate snap"><h2>${esc(h)}</h2><p>${esc(p)}</p></div>`).join('')}</section>
+  <section class="work" id="work"><div class="intro snap"><h2>${esc(c.work)}</h2><p>${esc(c.workLead)}</p></div>${Object.entries(c.projects).map(project).join('')}</section>
+  <section class="contact" id="contact"><div class="talk plate snap"><h2>${esc(c.contact)}</h2><p class="lead">${esc(c.contactLead)}</p><p class="acts"><a class="btn" href="${mail}">${esc(c.write)}</a><button class="btn line" type="button" data-copy="${site.email}" data-done="${esc(c.copied)}">${esc(c.copyMail)}</button></p><p class="mail">${site.email}</p></div></section>
 </main>
 <footer><span>© 2026 ${esc(c.foot)}</span><a href="#top">${esc(c.top)}</a></footer>
 </body>

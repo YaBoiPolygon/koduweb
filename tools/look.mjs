@@ -1,0 +1,9 @@
+// Contact sheets of the whole page on a laptop and a phone, plus two views at full size. SOFT=1 allows drawing without a graphics chip.
+import { launch, serve, URL_, drawn, jump } from './browser.mjs'; import sharp from 'sharp'; import fs from 'node:fs'; fs.mkdirSync('shots', { recursive: true });
+const stop = await serve(), b = await launch(), q = process.env.SOFT ? '?soft' : '';
+try { for (const [name, w, h, l] of [['wide', 1440, 900, ''], ['phone', 390, 844, ''], ['phone-ru', 390, 844, 'ru/']]) {
+  const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(name, m.text().slice(0, 300))); p.on('pageerror', (e) => console.log(name, e.message)); await p.goto(URL_ + l + q); await drawn(p).catch(() => console.log(name, 'NOT DRAWN')); await p.waitForTimeout(1500);
+  const max = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), n = Math.min(12, Math.ceil(max / h / 0.8) + 1), pics = []; console.log(name, 'page', max + h);
+  for (let i = 0; i < n; i++) { await jump(p, (max * i) / (n - 1)); await p.waitForFunction(() => window.__run?.still, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(700); const s = await p.screenshot({ type: 'png', timeout: 60000 }); pics.push(s); if (w > 1000 && [0, 2, 4].includes(i)) await sharp(s).jpeg({ quality: 90 }).toFile(`shots/full-${i}.jpg`); }
+  const cols = w > 1000 ? 3 : 6, cw = w > 1000 ? 640 : 320, ch = Math.round((cw * h) / w), small = await Promise.all(pics.map((x) => sharp(x).resize(cw, ch).toBuffer()));
+  await sharp({ create: { width: cols * cw, height: Math.ceil(n / cols) * ch, channels: 3, background: '#000' } }).composite(small.map((input, i) => ({ input, left: (i % cols) * cw, top: Math.floor(i / cols) * ch }))).jpeg({ quality: 84 }).toFile(`shots/${name}.jpg`); await p.close(); } } finally { await b.close(); stop(); }

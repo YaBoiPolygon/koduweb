@@ -1,0 +1,31 @@
+# Heavy work on GitHub's machines: renders the metal wall when tools/wall.py changed, builds, and photographs the page.
+name: Render and photograph
+on:
+  push: { branches: [snake] }
+  workflow_dispatch:
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - id: wall
+        uses: actions/cache@v4
+        with: { path: art/out/wall.png, key: "wall-${{ hashFiles('tools/wall.py') }}" }
+      - if: steps.wall.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p art/src art/out
+          get(){ curl -s -A asset-script "https://api.polyhaven.com/files/$1" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d$2['url'])" | xargs curl -s -A asset-script -o art/src/$3; }
+          get blue_metal_plate "['nor_gl']['1k']['jpg']" blue_metal_plate_n.jpg; get blue_metal_plate "['Rough']['1k']['jpg']" blue_metal_plate_r.jpg; get studio_small_09 "['hdri']['1k']['hdr']" studio.hdr
+          sudo snap install blender --classic
+          blender -b -P tools/wall.py -- 2000 96 | grep -v '^Fra' | tail -20
+      - run: npm ci
+      - run: node tools/wallweb.mjs && npm run build
+      - run: CHROME=$(which google-chrome) SOFT=1 node tools/look.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: look
+          path: |
+            shots/*.jpg
+            public/snake/wall.webp
