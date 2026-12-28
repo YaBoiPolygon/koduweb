@@ -1,7 +1,7 @@
 # Photographs the page on GitHub's machines (contact sheets for laptop and phone).
 name: Photograph
 on:
-  push: { branches: [snake] }
+  push: { branches: [main, snake] }
   workflow_dispatch:
 jobs:
   look:
@@ -12,6 +12,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
+      - run: CHROME=$(which google-chrome) SOFT=1 node tools/check.mjs
       - run: CHROME=$(which google-chrome) SOFT=1 node tools/look.mjs
       - uses: actions/upload-artifact@v4
         with:

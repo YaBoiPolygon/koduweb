@@ -23,7 +23,7 @@ async function start() {
     snake!.path(pts, small ? 9.5 : 11.5, small); spots = plates.map((el) => { const b = box(el); return { el, y: b.t + 30 }; });
   }
   let raf = 0, last = 0, head = 0, v = 0, was = scrollY, look = 0, px = 0.5, py = 0.5, busy = performance.now(), wrote = 0, n = 0, sum = 0, before = 0, done = false, clock = 0, prev = 0;
-  const goal = () => { const f = clamp(scrollY / max, 0, 1); return scrollY + vh * (0.66 + (vw < 900 ? 0.17 : -0.08) * f ** 6) + (1 - clamp(scrollY / vh, 0, 1)) * vh * 0.04; };
+  const goal = () => { const f = clamp(scrollY / max, 0, 1); return scrollY + vh * (0.66 + (vw < 900 ? 0.09 : -0.08) * f ** 6) + (1 - clamp(scrollY / vh, 0, 1)) * vh * 0.04; };
   function frame(now: number) {
     raf = 0; const gap = now - last, dt = Math.min(0.05, gap / 1000 || 0.016); last = now; clock += dt;
     if (gap < 200 && !done) { n++; sum += gap; if (n === 45) { const ms = sum / 45; if (before && ms > before * 0.88) { snake!.quality = Math.min(1, snake!.quality + 0.2); done = true; } else if (ms > 21 && snake!.quality > 0.5) { before = ms; snake!.quality -= 0.2; } else before = 0; snake!.resize(); n = sum = 0; } }
