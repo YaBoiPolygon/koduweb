@@ -89,7 +89,7 @@ export class Pool {
         yaw: k([0, 0], [0.18, 3 * RAD], [0.42, 34 * RAD], [0.62, 72 * RAD], [1, t.yaw]), pitch: k([0, H.pitch], [0.17, H.pitch + 5 * RAD], [0.42, -81 * RAD], [0.55, -74 * RAD], [0.78, -20 * RAD], [1, t.pitch]), fov: k([0, H.fov], [0.18, 30 * RAD], [0.48, 58 * RAD], [0.62, 60 * RAD], [1, t.fov]) };
     }
     const i = Math.min(STOPS - 2, Math.floor(u) - 1), t = clamp(u - 1 - i), a = s[i]!, b = s[i + 1]!, e = t * t * (3 - 2 * t), arc = Math.sin(Math.PI * e), side = i % 2 ? 1 : -1;
-    return { p: [lerp(a.p[0], b.p[0], e), lerp(a.p[1], b.p[1], e) - 0.22 * arc, lerp(a.p[2], b.p[2], e) + side * 0.25 * arc], yaw: lerp(a.yaw, b.yaw, e) + side * 9 * RAD * Math.sin(2 * Math.PI * e), pitch: lerp(a.pitch, b.pitch, e) + 5 * RAD * arc, fov: lerp(a.fov, b.fov, e) + 5 * RAD * arc };
+    return { p: [lerp(a.p[0], b.p[0], e), lerp(a.p[1], b.p[1], e) - (this.wide ? 0.22 : 0.34) * arc, lerp(a.p[2], b.p[2], e) + side * (this.wide ? 0.42 : 0.2) * arc], yaw: lerp(a.yaw, b.yaw, e) + side * 9 * RAD * Math.sin(2 * Math.PI * e), pitch: lerp(a.pitch, b.pitch, e) + 5 * RAD * arc, fov: lerp(a.fov, b.fov, e) + 5 * RAD * arc };
   }
   camera(u: number) { return camera(this.pose(u), this.w / this.h); }
   /** A full-screen layer laid out at stop i: on the stone for the page, in the water beside its fish for the others. */
@@ -102,6 +102,7 @@ export class Pool {
       const loiter = (t: number): V3 => { const a = t * 0.17 + i * 1.571 + 0.35 * Math.sin(t * 0.11 + i * 2.2); return [cx + rx * (0.80 * Math.cos(a) + 0.17 * Math.cos(1.7 * a + i * 2.4)), LEVEL - 0.55 - 0.05 * i, cz + rz * (0.80 * Math.sin(a) + 0.18 * Math.sin(2.1 * a + 2 * i))]; };
       const p = loiter(t), q = loiter(t + 0.4), r = loiter(t + 1.2), h0 = Math.atan2(q[0] - p[0], -(q[2] - p[2])), h1 = Math.atan2(r[0] - q[0], -(r[2] - q[2])), bend = clamp(turn(0, h1 - h0, 1), -0.8, 0.8);
       const c = this.camera(i + 1), [nx, ny, d] = this.at[i]!, side = nx >= 0 && (this.wide || i % 2 === 0) ? 1 : -1, w = at(c, nx + 0.015 * Math.sin(t * 0.5 + i), ny + 0.02 * Math.sin(t * 0.8 + i * 2), d + 0.03 * Math.sin(t * 0.37)), face = c.yaw - side * (Math.PI / 2 + 0.42) + 0.07 * Math.sin(t * 0.45 + i * 3);
+      const off = smooth(0, 0.42, u - i - 1); if (off) { const a = off * (this.wide ? 0.55 : 0.2) * side, b = off * (this.wide ? 0.12 : 0.42); for (let k = 0; k < 3; k++) w[k] = w[k]! + c.r[k]! * a + c.u[k]! * b; } // lets you pass
       const near = 1 - clamp(Math.abs(u - i - 1)), size = this.wide ? 0.98 : 0.80;
       out.push({ skin: i, pos: [lerp(p[0], w[0], go), lerp(p[1], w[1], go) - 0.3 * Math.sin(Math.PI * go), lerp(p[2], w[2], go)], head: turn(h0, face, smooth(0.25, 0.8, u)), pitch: 0.05 * Math.sin(t * 0.6 + i) * go, roll: lerp(0, side * 0.24, go), size: lerp(this.wide ? 1.5 : 1.15, size, go), phase: t * (3.0 + 0.3 * i) + fast * 5 + 3 * Math.min(u, 5) + i * 2, power: lerp(0.95, 0.62, go) + 0.5 * fast + 0.35 * (1 - near) * go, bend: lerp(-bend * 0.5, 0.05 * Math.sin(t * 0.45 + i * 3 + 1), go), fins: t * 2.1 + i });
     }
