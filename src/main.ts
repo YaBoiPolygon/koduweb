@@ -1,47 +1,69 @@
-import './page'; import { makeSnake } from './snake';
-const root = document.documentElement, canvas = document.querySelector<HTMLCanvasElement>('#snake')!, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const snaps = [...document.querySelectorAll<HTMLElement>('.snap')], plates = [...document.querySelectorAll<HTMLElement>('.plate, .browser')], clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
-// ---- text and plates: they slam in as soon as they are on screen
-root.classList.add('js'); const seen = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; const t = e.target as HTMLElement; t.classList.add('in'); seen.unobserve(t); setTimeout(() => t.classList.add('set'), 420); }), { rootMargin: '9999px 0px -8% 0px' }); snaps.forEach((s) => seen.observe(s));
-/** Only what is on screen leans; the rest of the page is left alone. */
-const near = new Set<HTMLElement>(), nearby = new IntersectionObserver((es) => es.forEach((e) => { const t = e.target as HTMLElement; if (e.isIntersecting) near.add(t); else { near.delete(t); t.style.removeProperty('--v'); } })); snaps.forEach((s) => nearby.observe(s));
+import { ahead, clamp, pinned, smooth } from './gl'; import { Pool, SPLASH, STOPS, type Layout } from './pool'; import './page';
+const root = document.documentElement, canvas = document.querySelector<HTMLCanvasElement>('#pool')!, lip = document.querySelector<HTMLElement>('.lip')!, panels = [...document.querySelectorAll<HTMLElement>('.panel')], q = new URLSearchParams(location.search);
+const wide = matchMedia('(min-width: 900px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), IDLE = 60000;
+const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !q.has('soft') });
 
-async function start() {
-  const base = new URL(root.lang === 'en' ? './' : '../', location.href), snake = await makeSnake(canvas, (f) => new URL('snake/' + f, base).href); if (!snake) return;
-  let vw = 0, vh = 0, unit = 100, max = 1, spots: { el: HTMLElement; y: number }[] = [], key = '';
-  const box = (el: Element) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top + scrollY, b: r.bottom + scrollY }; };
-  function measure() {
-    vw = canvas.clientWidth; vh = canvas.clientHeight; snake!.resize(); max = Math.max(1, root.scrollHeight - innerHeight); unit = vh / 9; const small = vw < 900;
-    const now = [vw, vh, root.scrollHeight].join(); if (now === key) return; key = now;
-    // Where it passes, as [across 0-1, down in px]. On wide screens it takes the free side, on phones it dives under the plates and shows in the gaps.
-    const w: [number, number][] = [[1.16, -vh * 1.6]], q = (s: string) => [...document.querySelectorAll(s)].map(box);
-    const hero = q('.hero')[0], facts = q('.fact'), intro = q('.intro')[0], jobs = q('.project'), talk = q('.talk')[0], end = root.scrollHeight;
-    if (small) w.push([1.14, hero.t + (hero.b - hero.t) * 0.28], [0.8, hero.t + (hero.b - hero.t) * 0.58], [0.24, hero.b - vh * 0.16]); else w.push([1.1, hero.t + 50], [0.7, hero.t + (hero.b - hero.t) * 0.4], [0.86, hero.t + (hero.b - hero.t) * 0.72]);
-    facts.forEach((f, i) => w.push([small ? (i % 2 ? 0.14 : 0.88) : i % 2 ? 0.26 : 0.74, (f.t + f.b) / 2])); w.push([small ? 0.84 : 0.8, (intro.t + intro.b) / 2 - 10]);
-    jobs.forEach((j, i) => { const a = i % 2 ? 0.12 : 0.88; w.push([small ? a : i % 2 ? 0.5 : 0.52, (j.t + j.b) / 2], [small ? 1 - a : i % 2 ? 0.8 : 0.2, j.b + vh * 0.09]); });
-    w.push([small ? 0.8 : 0.72, talk.t - vh * 0.03], [small ? 0.16 : 0.84, (talk.t + talk.b) / 2], [small ? 0.6 : 0.7, talk.b + vh * 0.05], [0.4, end + vh]);
-    w.sort((a, b) => a[1] - b[1]); const pts: [number, number][] = [], g = (i: number) => w[clamp(i, 0, w.length - 1)];
-    for (let i = 0; i < w.length - 1; i++) { const n = Math.ceil((w[i + 1][1] - w[i][1]) / 6); for (let k = 0; k < n; k++) { const t = k / n, h = t * t * (3 - 2 * t), y = w[i][1] + (w[i + 1][1] - w[i][1]) * t, x = g(i)[0] + (g(i + 1)[0] - g(i)[0]) * h; pts.push([((x - 0.5) * vw) / unit + Math.sin((y / unit) * 2.3) * (small ? 0.3 : 0.42), -y / unit]); } }
-    snake!.path(pts, small ? 9.5 : 11.5, small); spots = plates.map((el) => { const b = box(el); return { el, y: b.t + 30 }; });
+function start(gl: WebGL2RenderingContext) {
+  const pool = new Pool(canvas, gl); let W = 0, H = 0, u = 0, v = 0, goal = 0, stop = 0, ready = false, raf = 0, last = 0, busy = performance.now(), live = false, dead = false;
+  let rest = 1, dash = 0.8, frames = 0, sum = 0, tries = 0;
+  const layers: ReturnType<Pool['layer']>[] = []; let step = 1;
+  /** Scroll positions: the page belongs to the first few pixels, then every fish gets the same stretch. */
+  const first = 14, edge = (i: number) => (i <= 0 ? 0 : first + (i - 1) * step), middle = (i: number) => (i <= 0 ? 0 : edge(i) + step * (i === STOPS ? 0.5 : 0.35));
+  const go = (i: number, smoothly = true) => scrollTo({ top: middle(i), behavior: smoothly && !calm.matches ? 'smooth' : 'instant' });
+
+  function read() {
+    const y = Math.max(0, scrollY); let i = 0; while (i < STOPS && y > edge(i + 1)) i++;
+    stop = i; goal = i + (i > 0 && i < STOPS ? 0.05 * smooth(0.1, 1, (y - edge(i)) / step) : 0); busy = performance.now(); wake();
   }
-  let raf = 0, last = 0, head = 0, v = 0, was = scrollY, look = 0, px = 0.5, py = 0.5, busy = performance.now(), wrote = 0, n = 0, sum = 0, before = 0, done = false, clock = 0, prev = 0;
-  const goal = () => { const f = clamp(scrollY / max, 0, 1); return scrollY + vh * (0.66 + (vw < 900 ? 0.09 : -0.08) * f ** 6) + (1 - clamp(scrollY / vh, 0, 1)) * vh * 0.04; };
+  function place() {
+    W = innerWidth; H = canvas.parentElement!.clientHeight; const w = wide.matches, x = lip.offsetLeft, y = lip.offsetTop;
+    const L: Layout = w ? { left: x, top: y, bottom: null, house: { x: x - 104, y: 158, size: Math.min(0.92, 740 / H) }, wide: true } : { left: null, top: null, bottom: y, house: { x: W - Math.max(50, W * 0.12), y: y + 74, size: (0.55 * 844) / H }, wide: false };
+    pool.resize(W, H, Math.min(devicePixelRatio || 1, w ? 1.5 : 2), L); for (let i = 0; i <= STOPS; i++) layers[i] = pool.layer(i);
+    step = Math.round(H * 0.8); document.body.style.height = `${Math.ceil(edge(STOPS) + step * 0.6 + H)}px`;
+  }
+  function show() {
+    root.classList.toggle('under', u > SPLASH); const at = Math.round(u);
+    panels.forEach((p, i) => {
+      const d = Math.abs(u - i), o = i === 0 ? 1 - smooth(0.38, 0.5, u) : 1 - smooth(i === 1 && u < 1 ? 0.12 : 0.25, i === 1 && u < 1 ? 0.40 : 0.62, d), on = o > 0.004;
+      p.classList.toggle('on', on || d < 1.05); if (!on) p.style.opacity = '0'; p.classList.toggle('off', i !== at || d > 0.3); if (!on) return; p.style.opacity = o > 0.996 ? '' : o.toFixed(3);
+      const [c, a, b, n] = layers[i]!; if (i && d > 0.001 && !ahead(pool.now, c, a)) { p.classList.remove('on'); return; } p.style.transform = d < 0.0004 ? '' : pinned(pool.now, c, a, b, n, W, H);
+    });
+  }
   function frame(now: number) {
-    raf = 0; const gap = now - last, dt = Math.min(0.05, gap / 1000 || 0.016); last = now; clock += dt;
-    if (gap < 200 && !done) { n++; sum += gap; if (n === 45) { const ms = sum / 45; if (before && ms > before * 0.88) { snake!.quality = Math.min(1, snake!.quality + 0.2); done = true; } else if (ms > 21 && snake!.quality > 0.5) { before = ms; snake!.quality -= 0.2; } else before = 0; snake!.resize(); n = sum = 0; } }
-    const to = goal(); head += (to - head) * (1 - Math.exp(-dt * 12)); if (Math.abs(to - head) > vh * 1.5) head = to - Math.sign(to - head) * vh * 1.5;
-    v += ((scrollY - was) / dt / 1000 - v) * (1 - Math.exp(-dt * 14)); was = scrollY;
-    const aim = calm ? 0 : clamp((px - 0.5) * 0.7, -0.35, 0.35) + Math.sin(clock * 1.3) * 0.07; look += (aim - look) * (1 - Math.exp(-dt * 7)); const beat = clock % 2.6, tongue = calm ? 0 : beat < 0.5 ? Math.sin((beat / 0.5) * Math.PI) : 0;
-    snake!.draw(-head / unit, -(scrollY + vh / 2) / unit, look, calm ? 0 : clock, tongue, clamp(Math.abs(v), 0, 2));
-    // the whole page leans with the speed, and a plate jolts when the head gets to it
-    if (!calm) { const tilt = +clamp(-v * 3.2, -7, 7).toFixed(1); if (tilt !== wrote) { wrote = tilt; for (const t of near) t.style.setProperty('--v', String(tilt)); }
-      for (const s of spots) if ((prev < s.y) !== (head < s.y) && Math.abs(s.y - scrollY - vh / 2) < vh) { s.el.classList.remove('hit'); requestAnimationFrame(() => s.el.classList.add('hit')); } } prev = head;
-    if (Math.abs(to - head) > 0.3 || Math.abs(v) > 0.01 || (!calm && now - busy < 15000)) wake();
+    raf = 0; if (dead || document.hidden) return; const gap = now - last, moving = Math.abs(goal - u) > 0.0004 || Math.abs(v) > 0.0008;
+    if (!moving && now - busy > 6000 && gap < 30) return wake(); // quiet water needs half the frames
+    last = now; const dt = Math.min(gap, 50) / 1000;
+    if (calm.matches) { u = goal = stop; v = 0; }
+    else if (moving) { const w = u < 1 && goal <= 1.1 ? 3.7 : 3.3, n = 4; for (let k = 0; k < n; k++) { const h = dt / n; v += (w * w * (goal - u) - 2 * w * v) * h; u += v * h; } u = clamp(u, 0, STOPS); if (Math.abs(goal - u) < 0.0004 && Math.abs(v) < 0.0008) { u = goal; v = 0; } }
+    pace(gap, moving); pool.scale = Math.abs(v) > 0.05 ? Math.min(dash, rest) : rest; pool.draw(u, calm.matches ? 0 : dt); show(); document.body.classList.toggle('moving', moving); if (!canvas.dataset.ready) canvas.dataset.ready = '';
+    if (!calm.matches && (moving || now - busy < IDLE)) wake();
   }
-  function wake() { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); }
-  const stir = () => { busy = performance.now(); wake(); }; addEventListener('scroll', stir, { passive: true }); addEventListener('pointermove', (e) => { px = e.clientX / vw; py = e.clientY / vh; stir(); }, { passive: true }); void py; document.addEventListener('visibilitychange', stir);
-  const again = () => { measure(); stir(); }; new ResizeObserver(again).observe(document.body); addEventListener('resize', again); document.fonts?.ready.then(again); canvas.addEventListener('webglcontextlost', () => root.classList.remove('drawn'));
-  measure(); head = prev = goal(); frame(performance.now()); root.classList.add('drawn');
-  (window as { __run?: unknown }).__run = { get quality() { return snake.quality; }, get still() { return Math.abs(goal() - head) < 0.5; }, frame: () => frame(performance.now()), idle: () => (busy = -1e9) };
+  /** Fewer pixels when the device cannot keep up, and back again if that did not help. */
+  function pace(gap: number, moving: boolean) {
+    if (gap > 400 || (!moving && performance.now() - busy > 5000)) return; frames++; sum += gap; if (sum < 900) return; const ms = sum / frames; frames = sum = 0;
+    if (ms > 24 && tries < 6) { tries++; if (moving) dash = Math.max(0.5, dash - 0.12); else rest = Math.max(0.6, rest - 0.13); }
+  }
+  function wake() { if (ready && !raf && live) raf = requestAnimationFrame(frame); }
+  /** Text that does not fit on one screen (very large type, a phone on its side) gets the ordinary page instead. */
+  function fit() {
+    root.classList.add('live'); live = true; panels.forEach((p) => { p.style.transform = ''; }); place();
+    if (panels.some((p) => p.scrollHeight > H + 2)) { live = false; root.classList.remove('live', 'under'); document.body.style.height = ''; panels.forEach((p) => { p.style.transform = p.style.opacity = ''; p.classList.remove('off'); }); u = v = goal = stop = 0; pool.scale = 1; if (ready) { pool.draw(0, 0); canvas.dataset.ready = ''; } return; }
+    read(); show();
+  }
+  fit(); document.fonts.ready.then(fit);
+  const passive = { passive: true } as const; let from: { x: number; y: number } | null = null;
+  addEventListener('scroll', () => live && read(), passive); let late = 0; addEventListener('resize', () => { clearTimeout(late); late = window.setTimeout(() => { if (innerWidth !== W || Math.abs(innerHeight - H) > 90 || wide.matches) fit(); }, 80); });
+  addEventListener('pointermove', (e) => { busy = performance.now(); wake(); if (u > 0.3 || !live) { from = null; return; } const d = from ? Math.hypot(e.clientX - from.x, e.clientY - from.y) : 0; if (from && d < 7) return; if (from && d < 260) pool.stroke(from.x, from.y, e.clientX, e.clientY, Math.min(0.02, 0.006 + d * 0.0003)); from = { x: e.clientX, y: e.clientY }; }, passive);
+  addEventListener('pointerdown', (e) => { busy = performance.now(); if (u < 0.3 && live) pool.stroke(e.clientX, e.clientY, e.clientX + 1, e.clientY, 0.045); wake(); }, passive);
+  addEventListener('keydown', () => { busy = performance.now(); wake(); }, passive); document.addEventListener('visibilitychange', () => { last = performance.now(); wake(); }); calm.addEventListener('change', wake);
+  document.addEventListener('click', (e) => { const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]'); if (!a || !live) return; const p = document.getElementById(a.hash.slice(1)); if (!p?.dataset.stop) return; e.preventDefault(); go(+p.dataset.stop); history.replaceState(null, '', a.hash === '#top' ? location.pathname + location.search : a.hash); if (a.classList.contains('skip')) p.querySelector<HTMLElement>('a:not([tabindex]), button')?.focus({ preventScroll: true }); });
+  document.addEventListener('focusin', (e) => { const p = (e.target as Element).closest<HTMLElement>('.panel'); if (live && p && +p.dataset.stop! !== stop) go(+p.dataset.stop!); });
+  canvas.addEventListener('webglcontextlost', () => { dead = true; root.classList.remove('live', 'under'); document.body.style.height = ''; panels.forEach((p) => { p.style.transform = p.style.opacity = ''; }); delete canvas.dataset.ready; });
+  const hash = document.getElementById(location.hash.slice(1)); if (hash?.dataset.stop && live) { go(+hash.dataset.stop, false); u = goal = +hash.dataset.stop; }
+  pool.load(new URL(import.meta.env.BASE_URL + 'pool/', location.href.replace(/(et|ru)\/[^/]*$/, '')).href).then(async () => {
+    // Draw both worlds once, very small, so nothing has to be prepared in the middle of the dive.
+    pool.scale = 0.05; pool.draw(1, 0); pool.draw(SPLASH, 0); gl.finish(); pool.scale = 1; ready = true; document.querySelectorAll('img').forEach((i) => void i.decode().catch(() => {})); last = performance.now(); if (live) { u = goal = stop; wake(); } else { pool.draw(0, 0); canvas.dataset.ready = ''; }
+    Object.assign(window, { __run: { get still() { return Math.abs(goal - u) < 0.001; }, get u() { return u; }, get stop() { return stop; }, get scale() { return pool.scale; }, pool, go, seek(x: number, t = pool.time) { cancelAnimationFrame(raf); raf = -1; u = goal = x; pool.time = t; pool.scale = 1; pool.draw(x, 0.016); show(); canvas.dataset.ready = ''; }, resume() { raf = 0; wake(); } } });
+  }).catch((e) => { console.error(e); dead = true; root.classList.remove('live', 'under'); document.body.style.height = ''; });
 }
-start().catch((e) => console.error(e));
+if (gl) try { start(gl); } catch (e) { console.error(e); root.classList.remove('live'); }

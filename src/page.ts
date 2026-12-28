@@ -8,8 +8,3 @@ b?.addEventListener('click', async () => {
 const KEY = 'koduweb.place';
 document.querySelectorAll<HTMLAnchorElement>('[data-lang]').forEach((a) => a.addEventListener('click', () => { try { sessionStorage.setItem(KEY, String(scrollY / (document.documentElement.scrollHeight - innerHeight))); } catch { /* private mode */ } }));
 try { const p = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); if (p) { const go = () => scrollTo({ top: +p * (document.documentElement.scrollHeight - innerHeight), behavior: 'instant' }); go(); new MutationObserver((_, o) => { go(); o.disconnect(); }).observe(document.documentElement, { attributeFilter: ['class'] }); } } catch { /* private mode */ }
-if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) document.querySelectorAll<HTMLElement>('.shot').forEach((s) => {
-  const t = s.firstElementChild as HTMLElement;
-  s.addEventListener('pointermove', (e) => { const r = s.getBoundingClientRect(); t.style.transform = `perspective(1100px) rotateY(${(((e.clientX - r.left) / r.width - 0.5) * 7).toFixed(2)}deg) rotateX(${((0.5 - (e.clientY - r.top) / r.height) * 7).toFixed(2)}deg)`; });
-  s.addEventListener('pointerleave', () => (t.style.transform = ''));
-});

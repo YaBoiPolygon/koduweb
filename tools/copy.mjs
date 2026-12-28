@@ -20,7 +20,7 @@ export const copy = {
       portfolio: ["Snowboard portfolio", "A portfolio you snowboard through, right in the browser."],
       ibfy: ['IBfy', "A study app that works like a music player."],
     },
-    contact: 'Let’s build yours.', contactLead: 'Write a few lines about your business. I’ll reply within one working day.',
+    contact: 'This could be yours.', contactLead: 'Tell me about your business in a few lines. I’ll build a free preview, then you decide.', yours: 'your-business.ee',
     write: 'Write to me', copyMail: 'Copy the address', copied: 'Copied', subject: 'A website for my business', body: 'Hi Pol,\n\nMy business: \nMy current website, if any: \nWhat I need: \n', foot: 'KoduWeb Solutions, Estonia', top: 'Back to the top',
   },
   et: {
@@ -41,7 +41,7 @@ export const copy = {
       portfolio: ["Lumelaua\u00adportfoolio", "Portfoolio, millest sõidad lumelauaga läbi otse brauseris."],
       ibfy: ['IBfy', "Õpperakendus, mis töötab nagu muusikapleier."],
     },
-    contact: 'Ehitame sinu oma.', contactLead: 'Kirjuta paar rida oma ettevõttest. Vastan ühe tööpäeva jooksul.',
+    contact: 'See võiks olla sinu oma.', contactLead: 'Kirjuta paar rida oma ettevõttest. Teen tasuta näidislehe ja siis otsustad.', yours: 'sinu-ettevote.ee',
     write: 'Kirjuta mulle', copyMail: 'Kopeeri aadress', copied: 'Kopeeritud', subject: 'Veebileht minu ettevõttele', body: 'Tere, Pol!\n\nMinu ettevõte: \nPraegune veebileht, kui on: \nMida vajan: \n', foot: 'KoduWeb Solutions, Eesti', top: 'Tagasi üles',
   },
   ru: {
@@ -62,7 +62,7 @@ export const copy = {
       portfolio: ["Портфолио на сноуборде", "Портфолио, через которое едешь на сноуборде прямо в браузере."],
       ibfy: ['IBfy', "Учебное приложение, похожее на музыкальный плеер."],
     },
-    contact: 'Давайте сделаем ваш.', contactLead: 'Напишите пару строк о своём бизнесе. Отвечу в течение одного рабочего дня.',
+    contact: 'Этот сайт может быть вашим.', contactLead: 'Напишите пару строк о вашем бизнесе. Я бесплатно сделаю пример, а потом решите.', yours: 'vash-biznes.ee',
     write: 'Написать мне', copyMail: 'Скопировать адрес', copied: 'Скопировано', subject: 'Сайт для моего бизнеса', body: 'Здравствуйте, Pol!\n\nМой бизнес: \nТекущий сайт, если есть: \nЧто мне нужно: \n', foot: 'KoduWeb Solutions, Эстония', top: 'Наверх',
   },
 };

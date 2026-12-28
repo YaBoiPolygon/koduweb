@@ -1,0 +1,7 @@
+// Freezes the journey at given points and photographs them. node tools/dive.mjs name width height u,u,u [lang]
+import { launch, serve, URL_ } from './browser.mjs'; import sharp from 'sharp'; import fs from 'node:fs'; fs.mkdirSync('shots', { recursive: true });
+const [name, w, h, us, l = ''] = process.argv.slice(2), stop = await serve(), b = await launch(), list = us.split(',').map(Number), big = list.length <= 2;
+try { const p = await b.newPage({ viewport: { width: +w, height: +h } }); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(m.text().slice(0, 900))); p.on('pageerror', (e) => console.log(e.message)); await p.goto(URL_ + l + (process.env.SOFT ? '?soft' : '')); await p.waitForFunction(() => window.__run, null, { timeout: 40000 }); await p.addStyleTag({ content: '.pool canvas{transition:none!important}' }); await p.waitForTimeout(400); const pics = [];
+  for (const u of list) { await p.evaluate((u) => { window.__run.seek(u, 50 + u); }, u); pics.push(await p.screenshot({ type: 'png', timeout: 60000 })); }
+  const cols = big ? list.length : +w > +h ? 3 : 6, cw = big ? +w : +w > +h ? 640 : 300, ch = Math.round((cw * h) / w); const s = await Promise.all(pics.map((x) => sharp(x).resize(cw, ch).toBuffer()));
+  await sharp({ create: { width: cols * cw, height: Math.ceil(s.length / cols) * ch, channels: 3, background: '#000' } }).composite(s.map((input, i) => ({ input, left: (i % cols) * cw, top: Math.floor(i / cols) * ch }))).jpeg({ quality: 88 }).toFile(`shots/${name}.jpg`); } finally { await b.close(); stop(); }

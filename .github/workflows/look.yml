@@ -1,7 +1,7 @@
 # Photographs the page on GitHub's machines (contact sheets for laptop and phone).
 name: Photograph
 on:
-  push: { branches: [main, snake] }
+  push: { branches: [main, pool] }
   workflow_dispatch:
 jobs:
   look:
