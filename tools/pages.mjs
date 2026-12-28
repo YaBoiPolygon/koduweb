@@ -1,6 +1,6 @@
 // Writes index.html, et/index.html and ru/index.html from copy.mjs. The pages are complete without any script.
 import fs from 'node:fs'; import { copy, site, shots } from './copy.mjs';
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), path = { en: '', et: 'et/', ru: 'ru/' };
+const esc = (s) => s.replace(/(\w)'(\w)/g, '$1’$2').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), path = { en: '', et: 'et/', ru: 'ru/' };
 const arrow = '<svg class="arr" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 11 11 3M4.5 3H11v6.5"/></svg>';
 for (const [l, c] of Object.entries(copy)) {
   const up = l === 'en' ? './' : '../', mail = `mailto:${site.email}?subject=${encodeURIComponent(c.subject)}&amp;body=${encodeURIComponent(c.body)}`;

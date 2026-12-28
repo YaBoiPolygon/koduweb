@@ -175,6 +175,7 @@ function run(gl: WebGL2RenderingContext, pr: Programs, tex: Record<'wood' | 'pro
     for (let i = loose.length - 1; i >= 0; i--) if (loose[i].s > ride.length - 1.2) loose.splice(i, 1);
     for (const r of runs) { const t = (at - r.from) / (r.to - r.from); if (t > 0 && (t < 1 || r === runs[2])) balls.push(ballAt(r.path, clamp(t) * r.path.length, 0)); }
     // at the end the camera leans over the bowl
+    if (past) loose.length = 0;
     draw(tip > 0 ? mul(V, mul(move(...bowl), mul(turnX(tip), move(-bowl[0], -bowl[1], -bowl[2])))) : V, balls, !past, u > 4.2); if (live) hang(V, u);
     if (at !== scrollY || loose.length || atHome || Math.abs(aimX - peekX) + Math.abs(aimY - peekY) > 0.002) wake();
   }

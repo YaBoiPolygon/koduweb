@@ -15,7 +15,7 @@ const one = async (l, [w, h]) => {
   }
   say(!errs.length, `${id} no errors ${errs.join(' | ')}`); await c.close();
 };
-const jobs = langs.flatMap((l) => sizes.map((s) => [l, s])), pull = async () => { for (let j; (j = jobs.shift()); ) await one(...j); };
+const jobs = langs.flatMap((l) => sizes.filter((s) => !process.argv[3] || process.argv[3].split(',').includes(String(s[0]))).map((s) => [l, s])), pull = async () => { for (let j; (j = jobs.shift()); ) await one(...j); };
 try {
   await Promise.all([pull(), pull()]);
   if (part === 'all' || part === 'rest') {

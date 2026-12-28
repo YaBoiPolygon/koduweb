@@ -26,7 +26,7 @@ def mod(o, kind, **k):
 # House: back on the wall (z = -1), front at z = .55. The track leaves through the door at (0, 0).
 W, B, E, G = 1.3, -.95, 1.15, 2.3
 house = prism('house', [(-W, B), (W, B), (W, E), (0, G), (-W, E)], 1.0, -.55, birch)
-door = [(-.62, -.42), (.62, -.42)] + [(.62 * math.cos(t * math.pi / 24), .32 + .62 * math.sin(t * math.pi / 24)) for t in range(25)]
+door = [(-.62, -.78), (.62, -.78)] + [(.62 * math.cos(t * math.pi / 24), .32 + .62 * math.sin(t * math.pi / 24)) for t in range(25)]
 cut = prism('cut', door, .75, -1, birch); mod(house, 'BOOLEAN', object=cut, operation='DIFFERENCE', solver='EXACT'); bpy.data.objects.remove(cut)
 mod(house, 'BEVEL', width=.035, segments=3, limit_method='ANGLE', angle_limit=math.radians(35))
 sl = (G - E) / W; t, over = .2, .24; n = math.hypot(1, sl); up = t * n
@@ -45,7 +45,6 @@ for o in S.objects: o.select_set(False)
 def join(objs, name):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs]; bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); objs[0].name = name; return objs[0]
 house = join([house, roof, chim], 'house'); [setattr(p, 'use_smooth', True) for p in house.data.polygons]
-mod(house, 'WEIGHTED_NORMAL', keep_sharp=False) if False else None
 bpy.ops.object.select_all(action='DESELECT'); house.select_set(True); bpy.context.view_layer.objects.active = house; bpy.ops.object.shade_auto_smooth(angle=math.radians(40)) if hasattr(bpy.ops.object, 'shade_auto_smooth') else None
 [(bpy.ops.object.modifier_apply(modifier=m.name)) for m in list(house.modifiers)]
 
@@ -55,8 +54,15 @@ L = Vector((-.5, .72, .62)).normalized(); so.rotation_euler = Vector((L.x, -L.z,
 w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; e = w.node_tree.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(R + '/art/src/studio.hdr'); w.node_tree.links.new(e.outputs[0], w.node_tree.nodes['Background'].inputs[0]); w.node_tree.nodes['Background'].inputs[1].default_value = .55
 
 img = bpy.data.images.new('bake', PX, PX, float_buffer=True)
-bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in (house, bowl)]; bpy.context.view_layer.objects.active = house
-bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.012, scale_to_bounds=False); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.012); bpy.ops.object.mode_set(mode='OBJECT')
+def only(*os_): bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in os_]; bpy.context.view_layer.objects.active = os_[0]
+only(house); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.012, scale_to_bounds=False); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.012); bpy.ops.object.mode_set(mode='OBJECT')
+for q in house.data.uv_layers.active.data: q.uv.y = q.uv.y * .48 + .52
+# The bowl is seen from above and from below, so it gets two round pictures without seams: inside left, outside right.
+me = bowl.data; lay = me.uv_layers.new(name=house.data.uv_layers.active.name)
+for f in me.polygons:
+    cx = .25 if f.normal.z > 0 else .75
+    for li in f.loop_indices: v = me.vertices[me.loops[li].vertex_index].co; lay.data[li].uv = (cx + v.x / 1.76 * .235, .25 + v.y / 1.76 * .235)
+only(house, bowl)
 for m in (birch, dark): t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = img; m.node_tree.nodes.active = t
 S.render.bake.use_pass_glossy = False; S.render.bake.margin = 12
 bpy.ops.object.bake(type='COMBINED', pass_filter={'DIRECT', 'INDIRECT', 'DIFFUSE', 'EMIT'})
