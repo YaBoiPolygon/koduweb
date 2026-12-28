@@ -22,11 +22,11 @@ function start(gl: WebGL2RenderingContext) {
     step = Math.round(H * 0.8); document.body.style.height = `${Math.ceil(edge(STOPS) + step * 0.6 + H)}px`;
   }
   function show() {
-    root.classList.toggle('under', u > SPLASH); const at = Math.round(u);
+    root.classList.toggle('under', u > 0.42); const at = Math.round(u);
     panels.forEach((p, i) => {
-      const d = Math.abs(u - i), o = i === 0 ? 1 - smooth(0.38, 0.5, u) : 1 - smooth(i === 1 && u < 1 ? 0.12 : 0.25, i === 1 && u < 1 ? 0.40 : 0.62, d), on = o > 0.004;
-      p.classList.toggle('on', on || d < 1.05); if (!on) p.style.opacity = '0'; p.classList.toggle('off', i !== at || d > 0.3); if (!on) return; p.style.opacity = o > 0.996 ? '' : o.toFixed(3);
-      const [c, a, b, n] = layers[i]!; if (i && d > 0.001 && !ahead(pool.now, c, a)) { p.classList.remove('on'); return; } p.style.transform = d < 0.0004 ? '' : pinned(pool.now, c, a, b, n, W, H);
+      const d = Math.abs(u - i), o = i === 0 ? 1 - smooth(0.455, 0.5, u) : i > u ? 1 - (i === 1 ? smooth(0.12, 0.4, d) : smooth(0.4, 0.88, d)) : 1 - smooth(0.25, 0.6, d), on = o > 0.004;
+      p.classList.toggle('off', i !== at || d > 0.3); if (!on) { p.style.opacity = '0'; return; } p.style.opacity = o > 0.996 ? '' : o.toFixed(3);
+      const [c, a, b, n] = layers[i]!; if (i && d > 0.001 && !ahead(pool.now, c, a)) { p.style.opacity = '0'; return; } p.style.transform = d < 0.0004 ? '' : pinned(pool.now, c, a, b, n, W, H);
     });
   }
   function frame(now: number) {

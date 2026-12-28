@@ -229,7 +229,7 @@ float net(vec3 p, float lod) {
 }
 vec3 glow(vec3 d) {
   float up = d.y * 0.5 + 0.5, s = max(dot(d, uSunW), 0.0);
-  return mix(vec3(0.002, 0.034, 0.036), vec3(0.012, 0.185, 0.165), smoothstep(0.30, 0.90, up)) + vec3(0.06, 0.16, 0.13) * pow(s, 5.0);
+  return mix(vec3(0.002, 0.034, 0.036), vec3(0.010, 0.165, 0.147), smoothstep(0.30, 0.90, up)) + vec3(0.06, 0.16, 0.13) * pow(s, 5.0);
 }
 const vec3 SWALLOW = vec3(0.50, 0.150, 0.175);
 `;
@@ -279,7 +279,7 @@ void main() {
       shade = 1.0 - 0.72 * exp(-dot(d * vec2(2.6, 6.5), d * vec2(2.6, 6.5)));
     }
     float deep = exp(-(uLevel - h.y) * 0.22);
-    col = a * vec3(0.52, 0.60, 0.54) * (vec3(0.10, 0.20, 0.20) + SUNLIGHT * (ground ? 1.0 : 0.55) * shade * (0.14 * c + 0.085 * c * c)) * deep;
+    col = a * vec3(0.43, 0.49, 0.445) * (vec3(0.10, 0.20, 0.20) + SUNLIGHT * (ground ? 1.0 : 0.55) * shade * (0.14 * c + 0.085 * c * c)) * deep;
     if (!ground) col *= mix(0.72, 1.0, smoothstep(0.0, 0.04, abs(fract((h.y - bed) / 0.62) - 0.5) * 0.62));
     col *= mix(0.55, 1.0, smoothstep(0.0, 0.5, min(min(h.x - lo.x, hi.x - h.x), min(h.z - lo.z, hi.z - h.z)) + (ground ? 0.0 : h.y - bed)));
   }
@@ -290,7 +290,7 @@ void main() {
     float s = (float(i) + 0.12 * jit) * 0.72 + 0.25;
     if (s < t) { vec3 p = uEye + rd * s; beam += max(net(p, 3.3) - 0.72, 0.0) * exp(-s * 0.38) * exp((p.y - uLevel) * 0.55); }
   }
-  col += vec3(0.050, 0.155, 0.128) * beam * 0.62;
+  col += vec3(0.050, 0.155, 0.128) * beam * 0.56;
   if (uFoam > 0.002) {                  // the second you break the surface
     vec2 q = (vUv - 0.5) * vec2(length(uRight) / length(uUp), 1.0);
     float grow = 0.45 + 0.55 * uFoam;    // a cloud of fine bubbles that spreads and thins out
@@ -383,7 +383,7 @@ void main() {
   float c = uTop > 0.5 ? 1.0 : net(vPos, 0.6), nl = dot(n, uSunW);
   float sun = mix(smoothstep(-0.25, 1.0, nl), 0.45 + 0.35 * abs(nl), thin);
   float hemi = n.y * 0.5 + 0.5;
-  vec3 light = mix(vec3(0.055, 0.13, 0.115), vec3(0.32, 0.45, 0.44), hemi * hemi) + vec3(1.0, 0.95, 0.84) * sun * (0.42 + 0.58 * c);
+  vec3 light = mix(vec3(0.055, 0.13, 0.115), vec3(0.37, 0.44, 0.42), hemi * hemi) + vec3(1.0, 0.95, 0.84) * sun * (0.42 + 0.58 * c);
   vec3 col = base * light;
   vec3 hv = normalize(v + uSunW);
   float f = pow(1.0 - max(dot(n, v), 0.0), 4.0);
