@@ -43,7 +43,7 @@ export async function makeSnake(canvas: HTMLCanvasElement, file: (f: string) => 
   const pathTex = gl.createTexture(); let count = 2, ys = new Float32Array(2), length = 11, R = 0.4, vw = 1, vh = 1; gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
   const me: Snake = {
     quality: 1,
-    resize() { vw = canvas.clientWidth; vh = canvas.clientHeight; const k = Math.min(devicePixelRatio || 1, vw < 700 ? 2 : 1.5) * me.quality, w = Math.round(vw * k), h = Math.round(vh * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } },
+    resize() { vw = canvas.clientWidth; vh = canvas.clientHeight; const k = Math.min(devicePixelRatio || 1, vw < 700 ? 1.75 : 1.25) * me.quality, w = Math.round(vw * k), h = Math.round(vh * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } },
     path(points, len, small) { // points in units, y downwards negative
       const out: P2[] = [points[0]]; let need = STEP; for (let i = 1; i < points.length; i++) { let a = points[i - 1]; const b = points[i]; for (;;) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < need) { need -= l; break; } a = [a[0] + ((b[0] - a[0]) * need) / l, a[1] + ((b[1] - a[1]) * need) / l]; out.push(a); need = STEP; } }
       length = len; R = small ? 0.36 : 0.45; count = out.length; ys = new Float32Array(out.map((p) => p[1])); const rows = Math.ceil(count / W), d = new Float32Array(rows * W * 4); out.forEach((p, i) => { d[i * 4] = p[0]; d[i * 4 + 1] = p[1]; });

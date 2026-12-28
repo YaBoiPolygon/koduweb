@@ -3,6 +3,8 @@ const root = document.documentElement, canvas = document.querySelector<HTMLCanva
 const snaps = [...document.querySelectorAll<HTMLElement>('.snap')], plates = [...document.querySelectorAll<HTMLElement>('.plate, .browser')], clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 // ---- text and plates: they slam in as soon as they are on screen
 root.classList.add('js'); const seen = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; const t = e.target as HTMLElement; t.classList.add('in'); seen.unobserve(t); setTimeout(() => t.classList.add('set'), 420); }), { rootMargin: '9999px 0px -8% 0px' }); snaps.forEach((s) => seen.observe(s));
+/** Only what is on screen leans; the rest of the page is left alone. */
+const near = new Set<HTMLElement>(), nearby = new IntersectionObserver((es) => es.forEach((e) => { const t = e.target as HTMLElement; if (e.isIntersecting) near.add(t); else { near.delete(t); t.style.removeProperty('--v'); } })); snaps.forEach((s) => nearby.observe(s));
 
 async function start() {
   const base = new URL(root.lang === 'en' ? './' : '../', location.href), snake = await makeSnake(canvas, (f) => new URL('snake/' + f, base).href); if (!snake) return;
@@ -32,7 +34,7 @@ async function start() {
     const aim = calm ? 0 : clamp((px - 0.5) * 0.7, -0.35, 0.35) + Math.sin(clock * 1.3) * 0.07; look += (aim - look) * (1 - Math.exp(-dt * 7)); const beat = clock % 2.6, tongue = calm ? 0 : beat < 0.5 ? Math.sin((beat / 0.5) * Math.PI) : 0;
     snake!.draw(-head / unit, -(scrollY + vh / 2) / unit, look, calm ? 0 : clock, tongue, clamp(Math.abs(v), 0, 2));
     // the whole page leans with the speed, and a plate jolts when the head gets to it
-    if (!calm) { const tilt = +clamp(-v * 3.2, -7, 7).toFixed(1); if (tilt !== wrote) { wrote = tilt; document.querySelector<HTMLElement>('main')!.style.setProperty('--v', String(tilt)); }
+    if (!calm) { const tilt = +clamp(-v * 3.2, -7, 7).toFixed(1); if (tilt !== wrote) { wrote = tilt; for (const t of near) t.style.setProperty('--v', String(tilt)); }
       for (const s of spots) if ((prev < s.y) !== (head < s.y) && Math.abs(s.y - scrollY - vh / 2) < vh) { s.el.classList.remove('hit'); requestAnimationFrame(() => s.el.classList.add('hit')); } } prev = head;
     if (Math.abs(to - head) > 0.3 || Math.abs(v) > 0.01 || (!calm && now - busy < 15000)) wake();
   }

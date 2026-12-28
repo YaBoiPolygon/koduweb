@@ -38,7 +38,7 @@ export const copy = {
     work: "Kolm lehte, mille ehitasin", workLead: "Avalikult üleval. Proovi ise.", open: 'Ava leht', shot: 'Kuvatõmmis:', phone: 'telefonis',
     projects: {
       cor: ['COR', "Premium kakaobrändi avaleht koos ootelistiga."],
-      portfolio: ["Lumelauaportfoolio", "Portfoolio, millest sõidad lumelauaga läbi otse brauseris."],
+      portfolio: ["Lumelaua\u00adportfoolio", "Portfoolio, millest sõidad lumelauaga läbi otse brauseris."],
       ibfy: ['IBfy', "Õpperakendus, mis töötab nagu muusikapleier."],
     },
     contact: 'Ehitame sinu oma.', contactLead: 'Kirjuta paar rida oma ettevõttest. Vastan ühe tööpäeva jooksul.',
