@@ -21,7 +21,7 @@ a { color: inherit } img { display: block; width: 100%; height: auto }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .skip { position: fixed; z-index: 9; left: 12px; top: -60px; padding: .6rem 1rem; background: var(--paper) } .skip:focus { top: 12px }
 
-.pool { position: absolute; inset: 0 0 auto; height: 100vh; height: 100svh; background: var(--stone) }
+.pool { position: absolute; inset: 0 0 auto; height: 100vh; height: 100svh; background: var(--stone) url(/pool/poster-wide.webp) 0 0 / 100% 100% }
 .pool canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s } .pool canvas[data-ready] { opacity: 1 }
 .lip { position: absolute; left: var(--lip); top: var(--far-lip) }
 
@@ -65,7 +65,7 @@ html:not(.live) main { display: block } html:not(.live) .project { display: grid
 
 @media (max-width: 899px) {
   :root { --gutter: clamp(16px, 5vw, 40px); --sheet: calc(100vw - 2 * var(--gutter)); --far-lip: clamp(150px, 27svh, 270px) }
-  .lip { left: 100% } header { height: 60px; gap: 1rem; color: #fff } nav { gap: 1rem } .lang { gap: .6rem }
+  .lip { left: 100% } .pool { background-image: url(/pool/poster-tall.webp) } header { height: 60px; gap: 1rem; color: #fff } nav { gap: 1rem } .lang { gap: .6rem }
   .hero { padding: calc(var(--far-lip) + 1.5rem) var(--gutter) 1.2rem } .head { max-width: none } h1 { font-size: clamp(2rem, min(9.6vw, 6svh), 3.8rem); padding-right: 74px } .lead { margin-top: .6rem; font-size: 1rem }
   .sheet { margin-top: 1.1rem } dl div { padding: .75rem .9rem } dt { font-size: 1.05rem } dd { font-size: .9rem; line-height: 1.35; margin-top: .15rem } .sheet .acts { padding: .85rem .9rem } .sheet .btn { flex: 1 1 auto; padding: .6rem .8rem }
   html:not(.live) .project { display: block } .about { margin-top: 2.6rem }

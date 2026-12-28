@@ -47,7 +47,7 @@ export class Pool {
     const buf = (kind: number, d: BufferSource) => { const b = gl.createBuffer()!; gl.bindBuffer(kind, b); gl.bufferData(kind, d, gl.STATIC_DRAW); }, vao = (f: () => void) => { const v = gl.createVertexArray()!; gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; };
     const attr = (i: number, n: number, type: number, nrm: boolean, stride: number, off: number) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, nrm, stride, off); };
     const mesh = (raw: ArrayBuffer) => { const [n, m, body] = new Uint32Array(raw, 0, 3) as unknown as [number, number, number]; return { count: m, body, v: vao(() => { buf(gl.ARRAY_BUFFER, new Uint8Array(raw, 12, n * 18)); attr(0, 3, gl.SHORT, true, 18, 0); attr(1, 3, gl.SHORT, true, 18, 6); attr(2, 2, gl.SHORT, true, 18, 12); attr(3, 1, gl.SHORT, false, 18, 16); buf(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(raw, 12 + n * 18, m * 2)); }) }; };
-    const k = mesh(koi), hs = mesh(hut), nx = 96, ny = 116, pos: number[] = [], idx: number[] = []; for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { pos.push(x / nx, y / ny, 0); if (x < nx && y < ny) { const a = y * (nx + 1) + x; idx.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); } }
+    const k = mesh(koi), hs = mesh(hut), nx = 120, ny = 150, pos: number[] = [], idx: number[] = []; for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { pos.push(x / nx, y / ny, 0); if (x < nx && y < ny) { const a = y * (nx + 1) + x; idx.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); } }
     let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, seeds: number[] = []; for (let i = 0; i < 900; i++) seeds.push(rnd(), rnd(), rnd(), i < 240 ? 0 : 1);
     this.count = { net: idx.length, koi: k.count, body: k.body, house: hs.count, dots: 900 };
     this.vao = { koi: k.v, house: hs.v, full: vao(() => { buf(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0])); attr(0, 3, gl.FLOAT, false, 0, 0); }), net: vao(() => { buf(gl.ARRAY_BUFFER, new Float32Array(pos)); attr(0, 3, gl.FLOAT, false, 0, 0); buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx)); }), dots: vao(() => { buf(gl.ARRAY_BUFFER, new Float32Array(seeds)); attr(0, 4, gl.FLOAT, false, 0, 0); }) };
@@ -99,7 +99,7 @@ export class Pool {
     const t = this.time, v = this.view, out: Fish[] = [], cx = (v.x0 + v.x1) / 2, cz = (v.z0 + v.z1) / 2, rx = Math.max(0.5, (v.x1 - v.x0) / 2 - 0.95), rz = Math.max(0.35, (v.z1 - v.z0) / 2 - 0.9);
     const go = smooth(0.18, 0.72, u), fast = Math.sin(Math.PI * smooth(0.12, 0.9, u));
     for (let i = 0; i < STOPS; i++) {
-      const loiter = (t: number): V3 => { const a = t * (0.15 + 0.022 * i) * (i % 2 ? -1 : 1) + i * 1.75; return [cx + rx * (0.80 * Math.cos(a) + 0.16 * Math.cos(2.3 * a + i)), LEVEL - 0.55 - 0.05 * i, cz + rz * (0.80 * Math.sin(a * 1.0 + 0.3 * i) + 0.18 * Math.sin(1.7 * a + 2 * i))]; };
+      const loiter = (t: number): V3 => { const a = t * 0.17 + i * 1.571 + 0.35 * Math.sin(t * 0.11 + i * 2.2); return [cx + rx * (0.80 * Math.cos(a) + 0.17 * Math.cos(1.7 * a + i * 2.4)), LEVEL - 0.55 - 0.05 * i, cz + rz * (0.80 * Math.sin(a) + 0.18 * Math.sin(2.1 * a + 2 * i))]; };
       const p = loiter(t), q = loiter(t + 0.4), r = loiter(t + 1.2), h0 = Math.atan2(q[0] - p[0], -(q[2] - p[2])), h1 = Math.atan2(r[0] - q[0], -(r[2] - q[2])), bend = clamp(turn(0, h1 - h0, 1), -0.8, 0.8);
       const c = this.camera(i + 1), [nx, ny, d] = this.at[i]!, side = nx >= 0 && (this.wide || i % 2 === 0) ? 1 : -1, w = at(c, nx + 0.015 * Math.sin(t * 0.5 + i), ny + 0.02 * Math.sin(t * 0.8 + i * 2), d + 0.03 * Math.sin(t * 0.37)), face = c.yaw - side * (Math.PI / 2 + 0.42) + 0.07 * Math.sin(t * 0.45 + i * 3);
       const near = 1 - clamp(Math.abs(u - i - 1)), size = this.wide ? 0.98 : 0.80;
@@ -164,4 +164,4 @@ export class Pool {
 /** The house is stored between -1 and 1. */
 const HOUSE = 2;
 /** Size of the picture of the fish from above. */
-const MAP = 768;
+const MAP = 1024;

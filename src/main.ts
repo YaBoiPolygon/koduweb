@@ -1,11 +1,11 @@
-import { ahead, clamp, pinned, smooth } from './gl'; import { Pool, SPLASH, STOPS, type Layout } from './pool'; import './page';
+import { ahead, clamp, lerp, pinned, smooth } from './gl'; import { Pool, SPLASH, STOPS, type Layout } from './pool'; import './page';
 const root = document.documentElement, canvas = document.querySelector<HTMLCanvasElement>('#pool')!, lip = document.querySelector<HTMLElement>('.lip')!, panels = [...document.querySelectorAll<HTMLElement>('.panel')], q = new URLSearchParams(location.search);
 const wide = matchMedia('(min-width: 900px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), IDLE = 60000;
 const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !q.has('soft') });
 
 function start(gl: WebGL2RenderingContext) {
   const pool = new Pool(canvas, gl); let W = 0, H = 0, u = 0, v = 0, goal = 0, stop = 0, ready = false, raf = 0, last = 0, busy = performance.now(), live = false, dead = false;
-  let rest = 1, dash = 0.8, frames = 0, sum = 0, tries = 0;
+  let rest = 1, dash = 0.8, frames = 0, sum = 0, tries = 0, calmed = 0;
   const layers: ReturnType<Pool['layer']>[] = []; let step = 1;
   /** Scroll positions: the page belongs to the first few pixels, then every fish gets the same stretch. */
   const first = 14, edge = (i: number) => (i <= 0 ? 0 : first + (i - 1) * step), middle = (i: number) => (i <= 0 ? 0 : edge(i) + step * (i === STOPS ? 0.5 : 0.35));
@@ -35,13 +35,14 @@ function start(gl: WebGL2RenderingContext) {
     last = now; const dt = Math.min(gap, 50) / 1000;
     if (calm.matches) { u = goal = stop; v = 0; }
     else if (moving) { const w = u < 1 && goal <= 1.1 ? 3.7 : 3.3, n = 4; for (let k = 0; k < n; k++) { const h = dt / n; v += (w * w * (goal - u) - 2 * w * v) * h; u += v * h; } u = clamp(u, 0, STOPS); if (Math.abs(goal - u) < 0.0004 && Math.abs(v) < 0.0008) { u = goal; v = 0; } }
-    pace(gap, moving); pool.scale = Math.abs(v) > 0.05 ? Math.min(dash, rest) : rest; pool.draw(u, calm.matches ? 0 : dt); show(); document.body.classList.toggle('moving', moving); if (!canvas.dataset.ready) canvas.dataset.ready = '';
+    pace(gap, moving); pool.scale = lerp(rest, Math.min(dash, rest), smooth(0.03, 0.4, Math.abs(v))); pool.draw(u, calm.matches ? 0 : dt); show(); document.body.classList.toggle('moving', moving); if (!canvas.dataset.ready) canvas.dataset.ready = '';
     if (!calm.matches && (moving || now - busy < IDLE)) wake();
   }
   /** Fewer pixels when the device cannot keep up, and back again if that did not help. */
   function pace(gap: number, moving: boolean) {
     if (gap > 400 || (!moving && performance.now() - busy > 5000)) return; frames++; sum += gap; if (sum < 900) return; const ms = sum / frames; frames = sum = 0;
-    if (ms > 24 && tries < 6) { tries++; if (moving) dash = Math.max(0.5, dash - 0.12); else rest = Math.max(0.6, rest - 0.13); }
+    if (moving) dash = ms > 22 ? Math.max(0.5, dash - 0.1) : ms < 17.5 ? Math.min(1, dash + 0.04) : dash;
+    else if (ms > 38 && tries < 3) { tries++; rest = Math.max(0.7, rest - 0.15); } else if (ms < 30 && rest < 1 && ++calmed > 8) { calmed = 0; rest = Math.min(1, rest + 0.15); }
   }
   function wake() { if (ready && !raf && live) raf = requestAnimationFrame(frame); }
   /** Text that does not fit on one screen (very large type, a phone on its side) gets the ordinary page instead. */
@@ -62,8 +63,8 @@ function start(gl: WebGL2RenderingContext) {
   const hash = document.getElementById(location.hash.slice(1)); if (hash?.dataset.stop && live) { go(+hash.dataset.stop, false); u = goal = +hash.dataset.stop; }
   pool.load(new URL(import.meta.env.BASE_URL + 'pool/', location.href.replace(/(et|ru)\/[^/]*$/, '')).href).then(async () => {
     // Draw both worlds once, very small, so nothing has to be prepared in the middle of the dive.
-    pool.scale = 0.05; pool.draw(1, 0); pool.draw(SPLASH, 0); gl.finish(); pool.scale = 1; ready = true; document.querySelectorAll('img').forEach((i) => void i.decode().catch(() => {})); last = performance.now(); if (live) { u = goal = stop; wake(); } else { pool.draw(0, 0); canvas.dataset.ready = ''; }
-    Object.assign(window, { __run: { get still() { return Math.abs(goal - u) < 0.001; }, get u() { return u; }, get stop() { return stop; }, get scale() { return pool.scale; }, pool, go, seek(x: number, t = pool.time) { cancelAnimationFrame(raf); raf = -1; u = goal = x; pool.time = t; pool.scale = 1; pool.draw(x, 0.016); show(); canvas.dataset.ready = ''; }, resume() { raf = 0; wake(); } } });
+    pool.scale = 0.05; pool.draw(1, 0); pool.draw(SPLASH, 0); const px = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); wait(); pool.scale = 1; const took = [0, 1, 2].map(() => { const t = performance.now(); pool.draw(1, 0); wait(); return performance.now() - t; }); dash = Math.min(...took) > 9 ? 0.62 : 1; ready = true; document.querySelectorAll('img').forEach((i) => void i.decode().catch(() => {})); last = performance.now(); if (live) { u = goal = stop; wake(); } else { pool.draw(0, 0); canvas.dataset.ready = ''; }
+    Object.assign(window, { __run: { get still() { return Math.abs(goal - u) < 0.001; }, get u() { return u; }, get stop() { return stop; }, get scale() { return pool.scale; }, pool, go, seek(x: number, t = pool.time) { cancelAnimationFrame(raf); raf = -1; u = goal = x; pool.time = t; pool.scale = 1; pool.draw(x, 0.016); show(); canvas.dataset.ready = ''; }, tired() { busy = -1e6; }, get awake() { return raf > 0; }, resume() { raf = 0; wake(); } } });
   }).catch((e) => { console.error(e); dead = true; root.classList.remove('live', 'under'); document.body.style.height = ''; });
 }
 if (gl) try { start(gl); } catch (e) { console.error(e); root.classList.remove('live'); }

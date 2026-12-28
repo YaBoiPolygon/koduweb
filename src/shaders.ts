@@ -198,7 +198,7 @@ void main() {
       // the koi swim a little under the surface; ripples bend them
       float tk = 0.62 / -rr.y;
       if (tk < tw) {
-        vec4 k = texture(uKoi, (w.xz + rr.xz * tk - uDomain.xy) / uDomain.zw) * step(0.01, inside(w.xz + rr.xz * tk));
+        vec4 k = texture(uKoi, (w.xz + rr.xz * tk - uDomain.xy) / uDomain.zw, 0.55) * step(0.01, inside(w.xz + rr.xz * tk));
         vec3 Tk = exp(-(tk + 0.45) * vec3(0.30, 0.10, 0.13));
         under = under * (1.0 - k.a) + (k.rgb * Tk + k.a * vec3(0.004, 0.066, 0.062) * (1.0 - Tk));
       }
@@ -287,7 +287,7 @@ void main() {
   // sunbeams: the same light, gathered along the ray
   float beam = 0.0, jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   for (int i = 0; i < 4; i++) {
-    float s = (float(i) + 0.4 * jit) * 0.72 + 0.25;
+    float s = (float(i) + 0.12 * jit) * 0.72 + 0.25;
     if (s < t) { vec3 p = uEye + rd * s; beam += max(net(p, 3.3) - 0.72, 0.0) * exp(-s * 0.38) * exp((p.y - uLevel) * 0.55); }
   }
   col += vec3(0.050, 0.155, 0.128) * beam * 0.62;

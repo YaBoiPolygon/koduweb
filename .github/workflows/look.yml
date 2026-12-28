@@ -1,21 +1,33 @@
-# Photographs the page on GitHub's machines (contact sheets for laptop and phone).
-name: Photograph
+# Tests and photographs the site on GitHub's machines, one job per part so they run side by side.
+name: Check
 on:
   push: { branches: [main, pool] }
   workflow_dispatch:
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { part: [en, et, ru, modes] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build
+      - run: CHROME=$(which google-chrome) SOFT=1 node tools/check.mjs ${{ matrix.part }}
   look:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run build
-      - run: CHROME=$(which google-chrome) SOFT=1 node tools/check.mjs
-      - run: CHROME=$(which google-chrome) SOFT=1 node tools/look.mjs
+      - run: npm ci && npm run build
+      - run: |
+          export CHROME=$(which google-chrome) SOFT=1
+          node tools/dive.mjs wide 1440 900 0,0.15,0.3,0.42,0.5,0.53,0.57,0.63,0.7,0.8,0.9,1,1.25,1.5,1.75,2,3,4
+          node tools/dive.mjs phone 390 844 0,0.15,0.3,0.42,0.5,0.55,0.65,0.8,1,2,3,4
+          node tools/dive.mjs phone-ru 390 844 0,1,2,3,4 ru/
+          node tools/dive.mjs wide-ru 1440 900 0,1,2,3,4 ru/
+          node tools/dive.mjs wide-et 1280 720 0,1,2,3,4 et/
+          node tools/dive.mjs big0 1440 900 0; node tools/dive.mjs big2 1440 900 2; node tools/dive.mjs big4 1440 900 4
+          node tools/dive.mjs small0 390 844 0,1
       - uses: actions/upload-artifact@v4
-        with:
-          name: look
-          path: |
-            shots/*.jpg
+        with: { name: look, path: shots/*.jpg }
