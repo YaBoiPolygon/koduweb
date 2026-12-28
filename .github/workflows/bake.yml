@@ -1,0 +1,15 @@
+# Bakes the wooden house with Blender on GitHub's machines. Runs when tools/house.py changes; then: node tools/house.mjs <folder>
+name: Bake the house
+on:
+  push: { paths: [tools/house.py, .github/workflows/bake.yml] }
+  workflow_dispatch:
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo snap install blender --classic
+          mkdir -p out && blender -b --python tools/house.py -- out 160 | grep -v '^Fra' | tail -20
+      - uses: actions/upload-artifact@v4
+        with: { name: house, path: out/ }
